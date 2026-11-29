@@ -28,10 +28,10 @@ Additionally, the script has internal variables that may need to be changed depe
 * `CPUS` : Number of cores to allocate to the VM (always leave at least one core to be dedicated to MacOS)
 * `RAM` : How much memory to allocate to the VM
 * `ETH_IFACE` : Interface name of the target ethernet port to be used by the VM
-* `MAC` : MAC address to be used by the VM's virtual ethernet adapter
+* `MAC_BRIDGE`, `MAC_HOST`, `MAC_WIFI` : MAC addresses of the VM's bridged Ethernet, host-only and (with `--wifi`) shared Wi-Fi adapters. The defaults are the same for every VM, so give each VM its own in its `machine.conf` when two could share a network
 * `USB_WHITELIST` : Add vendor ID and product ID of (non-storage) USB devices that should be passed to the VM.
 
-The `CPUS`, `RAM`, `ETH_IFACE`, `MAC`, and `USB_WHITELIST` variables may be specified in an external `machine.conf` file (same directory as the script). This file is automatically loaded, if present, and any values specified are used to override the defaults.
+The `CPUS`, `RAM`, `ETH_IFACE`, `MAC_BRIDGE`, `MAC_HOST`, `MAC_WIFI`, `USB_WHITELIST` and `LAUNCHD_OVERLAY` variables may be specified in an external `machine.conf` file (same directory as the script). This file is automatically loaded, if present, and any values specified are used to override the defaults.
 
 > [!TIP]
 > Run `system_profiler SPUSBHostDataType` to see all connected USB devices and their vendor/product ids
