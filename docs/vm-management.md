@@ -109,14 +109,21 @@ There are two ways to move a VM to a new release:
 1. Back up the base disk: `./run-vm.sh --stopd && ./run-vm.sh --backup`
 2. Disable autostart if installed, so a host reboot mid-upgrade doesn't discard the overlay: `sudo ./autostart.sh --uninstall`
 3. Start the VM attached to the terminal (the upgrade restarts SSH and networking): `./run-vm.sh --term`
-4. Inside the VM, fully update, then upgrade:
+4. Uninstall ROS and colcon packages since these are tied to specific Ubuntu version:
+    ```bash
+    sudo rm -rf /opt/ros/<DISTRO>
+    sudo apt remove ros-*
+    sudo apt remove *colcon*
+    sudo apt autoremove
+    ```
+5. Inside the VM, fully update, then upgrade:
     ```bash
     sudo apt update && sudo apt full-upgrade
     sudo reboot
     sudo do-release-upgrade
     ```
     Keep your existing versions of config files when prompted, then re-enable any third-party apt sources the upgrade disabled.
-5. Shut down via the script so the overlay is committed, then re-enable autostart. If anything goes wrong, `./run-vm.sh --restore` restores the backup.
+6. Shut down via the script so the overlay is committed, then re-enable autostart. If anything goes wrong, `./run-vm.sh --restore` restores the backup.
 
 **Fresh install (clean VM on the release in `ISO_URL`)**
 1. Shut the VM down with `./run-vm.sh --stopd` and disable autostart.
