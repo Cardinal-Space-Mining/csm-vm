@@ -29,7 +29,7 @@ Additionally, the script has internal variables that may need to be changed depe
 * `RAM` : How much memory to allocate to the VM
 * `ETH_IFACE` : Interface name of the target ethernet port to be used by the VM
 * `MAC_BRIDGE`, `MAC_HOST`, `MAC_WIFI` : MAC addresses of the VM's bridged Ethernet, host-only and (with `--wifi`) shared Wi-Fi adapters. The defaults are the same for every VM, so give each VM its own in its `machine.conf` when two could share a network
-* `USB_WHITELIST` : Add vendor ID and product ID of (non-storage) USB devices that should be passed to the VM.
+* `USB_WHITELIST` : Add vendor ID and product ID of (non-storage) USB devices that should be passed to the VM. Only devices plugged in when the VM starts are passed. A device unplugged while the VM runs comes back to it when plugged in again; when two or more devices share an ID (e.g. two CANables), each is tied to its USB port, so plug it back into the same port.
 
 The `CPUS`, `RAM`, `ETH_IFACE`, `MAC_BRIDGE`, `MAC_HOST`, `MAC_WIFI`, `USB_WHITELIST` and `LAUNCHD_OVERLAY` variables may be specified in an external `machine.conf` file (same directory as the script). This file is automatically loaded, if present, and any values specified are used to override the defaults.
 
