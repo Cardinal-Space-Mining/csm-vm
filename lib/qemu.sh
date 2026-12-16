@@ -44,10 +44,11 @@ add_usb_devices() \
     echo "Added external storage device: $DISK"
   done
 
+  # One "vid:pid:location" per USB device (location: macOS's Location ID)
   USB_DEVICES=($(system_profiler SPUSBHostDataType 2>/dev/null | awk '
     BEGIN { RS="(\n){2,}"; FS="\n" }
     {
-        vid=""; pid=""
+        vid=""; pid=""; location=""
 
         for (i=1; i<=NF; i++) {
             if ($i ~ /Vendor ID:/) {
@@ -58,10 +59,14 @@ add_usb_devices() \
                 match($i, /0x[0-9a-fA-F]+/)
                 pid = substr($i, RSTART, RLENGTH)
             }
+            if ($i ~ /Location ID:/) {
+                match($i, /0x[0-9a-fA-F]+/)
+                location = substr($i, RSTART, RLENGTH)
+            }
         }
 
         if (vid && pid)
-            print vid ":" pid
+            print vid ":" pid ":" location
     }
     ' || true))
 
@@ -69,17 +74,51 @@ add_usb_devices() \
   QEMU_ARGS+=( -device qemu-xhci,id=xhci )
 
   # Add whitelisted non-storage devices
-  USB_DEVICES=("${USB_DEVICES[@]:-}")
-  for DEV in "${USB_DEVICES[@]}"; do
+  local DEV VID PID LOCATION WHITELISTED COUNT
+  for DEV in ${USB_DEVICES[@]+"${USB_DEVICES[@]}"}; do
+    VID=$(echo "$DEV" | cut -d: -f1)
+    PID=$(echo "$DEV" | cut -d: -f2)
+    LOCATION=$(echo "$DEV" | cut -d: -f3)
     for WHITELISTED in "${USB_WHITELIST[@]}"; do
-      if [ "$DEV" = "$WHITELISTED" ]; then
-        VID=$(echo "$DEV" | cut -d: -f1)
-        PID=$(echo "$DEV" | cut -d: -f2)
-        QEMU_ARGS+=( -device "usb-host,vendorid=${VID},productid=${PID},bus=xhci.0" )
-        echo "Added USB device $VID:$PID"
+      if [ "$VID:$PID" = "$WHITELISTED" ]; then
+        COUNT=$(printf '%s\n' "${USB_DEVICES[@]}" | grep -c "^$VID:$PID:")
+        if [ "$COUNT" -gt 1 ] && [ -n "$LOCATION" ] && hostPort "$LOCATION" >/dev/null; then
+          # Identical devices (e.g. two CANables): each slot also keeps to
+          # the device's USB port. By vendor/product ID alone, a replugged
+          # device's slot grabbed the other one (still claimed) and the
+          # replugged device never came back to the VM. Replug in the same
+          # port to have it come back.
+          QEMU_ARGS+=( -device "usb-host,vendorid=${VID},productid=${PID},hostbus=$(hostBus "$LOCATION"),hostport=$(hostPort "$LOCATION"),bus=xhci.0" )
+          echo "Added USB device $VID:$PID at bus $(hostBus "$LOCATION") port $(hostPort "$LOCATION")"
+        else
+          QEMU_ARGS+=( -device "usb-host,vendorid=${VID},productid=${PID},bus=xhci.0" )
+          echo "Added USB device $VID:$PID"
+        fi
       fi
     done
   done
+}
+
+# QEMU's (libusb's) bus number and port path for a macOS USB Location ID:
+# the top byte is the bus, then one hex digit per hub port until a zero
+# (0x02120000: bus 2, port 1.2)
+hostBus() \
+{
+  printf '%d\n' "$(( ($1 >> 24) & 0xff ))"
+}
+
+hostPort() \
+{
+  local digits port="" digit
+  digits=$(printf '%06x' "$(( $1 & 0xffffff ))")
+  while [ -n "$digits" ]; do
+    digit=${digits:0:1}
+    digits=${digits:1}
+    [ "$digit" = "0" ] && break
+    port="${port:+$port.}$((16#$digit))"
+  done
+  [ -n "$port" ] || return 1
+  echo "$port"
 }
 
 add_networking() \
